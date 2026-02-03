@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reserva tu Mesa</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3.4.21/dist/vue.global.prod.js"></script>
+    <!-- EmailJS - Version correcta -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.3.3/dist/email.min.js"></script>
+    <link rel="stylesheet" href="style.css"></link>
+    
+</head>
+<body class="bg-white">
+    <div id="app">
+        <!-- Navbar -->
+        <nav class="bg-black text-white py-3 md:py-4 px-4 md:px-6 lg:px-12">
+            <div class="max-w-7xl mx-auto flex items-center justify-between">
+                <h1 class="text-lg md:text-xl lg:text-2xl font-bold">RESTAURANTE</h1>
+                <div class="hidden md:flex space-x-8">
+                    <!-- Espacio para futuros enlaces -->
+                </div>
+            </div>
+        </nav>
+
+        <!-- Carousel -->
+        <div class="carousel-container">
+            <div v-for="(image, index) in carouselImages" :key="index" 
+                 class="carousel-slide" 
+                 :class="{ active: currentSlide === index }">
+                <img :src="image" :alt="'Imagen ' + (index + 1)">
+            </div>
+            <!-- Title Overlay -->
+            <div class="carousel-title">
+                <h1>Reserva tu Mesa</h1>
+                
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="max-w-6xl mx-auto px-4 md:px-6 py-8 md:py-12">
+
+            <!-- Reservation Form -->
+            <div class="max-w-3xl mx-auto">
+                <!-- Step 1: Calendar -->
+                <div class="mb-8 md:mb-10">
+                    <h3 class="text-xl md:text-2xl font-semibold mb-3 md:mb-4">Selecciona la fecha</h3>
+                    
+                    <!-- Month navigation -->
+                    <div class="flex items-center justify-between mb-4 max-w-[450px] mx-auto">
+                        <button @click="previousMonth" 
+                                class="px-2 md:px-3 py-2 bg-black text-white rounded-lg hover:bg-gray-800 transition text-xs md:text-sm flex-shrink-0">
+                            <span class="hidden sm:inline">← Anterior</span>
+                            <span class="sm:hidden">←</span>
+                        </button>
+                        <h4 class="text-sm md:text-base lg:text-lg font-semibold px-2 text-center">{{ currentMonthName }} {{ currentYear }}</h4>
+                        <button @click="nextMonth" 
+                                :disabled="!canGoNextMonth"
+                                :class="canGoNextMonth ? 'bg-black hover:bg-gray-800' : 'bg-gray-300 cursor-not-allowed'"
+                                class="px-2 md:px-3 py-2 text-white rounded-lg transition text-xs md:text-sm flex-shrink-0">
+                            <span class="hidden sm:inline">Siguiente →</span>
+                            <span class="sm:hidden">→</span>
+                        </button>
+                    </div>
+
+                    <!-- Days of week -->
+                    <div class="calendar-grid mb-1">
+                        <div v-for="day in daysOfWeek" :key="day" 
+                             class="text-center font-semibold text-xs text-gray-600 py-1">
+                            {{ day }}
+                        </div>
+                    </div>
+
+                    <!-- Calendar days -->
+                    <div class="calendar-grid">
+                        <div v-for="day in calendarDays" :key="day.id"
+                             @click="selectDate(day)"
+                             class="calendar-day"
+                             :class="{
+                                 'selected': selectedDate && day.date && day.date.toDateString() === selectedDate.toDateString(),
+                                 'disabled': day.disabled,
+                                 'empty': !day.date
+                             }">
+                            {{ day.label }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Number of guests -->
+                <div class="mb-8 md:mb-12" v-if="selectedDate">
+                    <h3 class="text-xl md:text-2xl font-semibold mb-4 md:mb-6">Número de comensales</h3>
+                    <select v-model="guests" 
+                            class="w-full p-3 md:p-4 border-2 border-gray-300 rounded-lg focus:border-black focus:outline-none text-base md:text-lg">
+                        <option value="">Selecciona número de personas</option>
+                        <option v-for="n in 11" :key="n" :value="n">{{ n }} {{ n === 1 ? 'persona' : 'personas' }}</option>
+                    </select>
+                    <p class="text-xs md:text-sm text-gray-600 mt-3">
+                        *Para comidas o cenas en grupo 
+                        <a href="tel:+34600000000" class="underline hover:text-black">llamar al +34 600 00 00 00</a>
+                    </p>
+                </div>
+
+                <!-- Step 3: Time -->
+                <div class="mb-8 md:mb-12" v-if="guests">
+                    <h3 class="text-xl md:text-2xl font-semibold mb-4 md:mb-6">Selecciona la hora</h3>
+                    
+                    <!-- Meal type tabs -->
+                    <div class="flex gap-2 md:gap-4 mb-6">
+                        <button @click="mealType = 'lunch'"
+                                :class="mealType === 'lunch' ? 'bg-black text-white' : 'bg-gray-100 text-black hover:bg-gray-200'"
+                                class="flex-1 py-3 md:py-3 rounded-lg font-semibold transition text-xs sm:text-sm md:text-base">
+                            <span class="hidden sm:inline">Comida (13:00 - 15:15)</span>
+                            <span class="sm:hidden">Comida<br><span class="text-xs font-normal">13:00 - 15:15</span></span>
+                        </button>
+                        <button @click="mealType = 'dinner'"
+                                :class="mealType === 'dinner' ? 'bg-black text-white' : 'bg-gray-100 text-black hover:bg-gray-200'"
+                                class="flex-1 py-3 md:py-3 rounded-lg font-semibold transition text-xs sm:text-sm md:text-base">
+                            <span class="hidden sm:inline">Cena (20:00 - 23:15)</span>
+                            <span class="sm:hidden">Cena<br><span class="text-xs font-normal">20:00 - 23:15</span></span>
+                        </button>
+                    </div>
+
+                    <!-- Time slots -->
+                    <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 md:gap-3">
+                        <div v-for="time in availableTimes" :key="time"
+                             @click="selectedTime = time"
+                             class="time-slot"
+                             :class="{ 'selected': selectedTime === time }">
+                            {{ time }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 4: Zone -->
+                <div class="mb-8 md:mb-12" v-if="selectedTime">
+                    <h3 class="text-xl md:text-2xl font-semibold mb-4 md:mb-6">Selecciona la zona</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+                        <div @click="zone = 'terraza'"
+                             class="zone-option"
+                             :class="{ 'selected': zone === 'terraza' }">
+                            <div class="text-base md:text-lg lg:text-xl font-semibold mb-1 md:mb-2">🌿 Terraza</div>
+                            <p class="text-xs md:text-sm text-gray-600" :class="{ 'text-white': zone === 'terraza' }">
+                                Espacio al aire libre
+                            </p>
+                        </div>
+                        <div @click="zone = 'interior'"
+                             class="zone-option"
+                             :class="{ 'selected': zone === 'interior' }">
+                            <div class="text-base md:text-lg lg:text-xl font-semibold mb-1 md:mb-2">🏠 Comedor Interior</div>
+                            <p class="text-xs md:text-sm text-gray-600" :class="{ 'text-white': zone === 'interior' }">
+                                Ambiente acogedor
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 5: Contact details -->
+                <div class="mb-8 md:mb-12" v-if="zone">
+                    <h3 class="text-xl md:text-2xl font-semibold mb-4 md:mb-6">5. Datos de contacto</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold mb-2">Nombre completo *</label>
+                            <input v-model="name" 
+                                   type="text" 
+                                   placeholder="Tu nombre"
+                                   class="w-full p-3 md:p-4 border-2 border-gray-300 rounded-lg focus:border-black focus:outline-none text-base">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-2">Correo electrónico *</label>
+                            <input v-model="email" 
+                                   type="email" 
+                                   placeholder="tu@email.com"
+                                   class="w-full p-3 md:p-4 border-2 border-gray-300 rounded-lg focus:border-black focus:outline-none text-base">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit button -->
+                <div v-if="zone" class="text-center">
+                    <button @click="submitReservation"
+                            :disabled="!isFormValid || isSubmitting"
+                            :class="isFormValid && !isSubmitting ? 'bg-black hover:bg-gray-800' : 'bg-gray-300 cursor-not-allowed'"
+                            class="w-full md:w-auto px-8 md:px-12 py-4 text-white rounded-lg font-semibold text-base md:text-lg transition">
+                        <span v-if="!isSubmitting">Confirmar Reserva</span>
+                        <span v-else class="flex items-center justify-center gap-3">
+                            <div class="spinner"></div>
+                            Procesando...
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- Success Modal -->
+        <div v-if="showSuccessModal" class="modal-overlay" @click.self="closeModal">
+            <div class="modal-content">
+                <div class="text-center">
+                    <div class="text-5xl md:text-6xl mb-4">✓</div>
+                    <h3 class="text-2xl md:text-3xl font-bold mb-4">¡Reserva Confirmada!</h3>
+                    <p class="text-gray-600 mb-6 text-sm md:text-base">
+                        Hemos enviado un correo de confirmación a <strong>{{ email }}</strong>
+                    </p>
+                    <div class="bg-gray-50 p-4 md:p-6 rounded-lg mb-6 text-left text-sm md:text-base">
+                        <p class="mb-2"><strong>Fecha:</strong> {{ formatDate(selectedDate) }}</p>
+                        <p class="mb-2"><strong>Hora:</strong> {{ selectedTime }}</p>
+                        <p class="mb-2"><strong>Comensales:</strong> {{ guests }} {{ guests === 1 ? 'persona' : 'personas' }}</p>
+                        <p class="mb-2"><strong>Zona:</strong> {{ zone === 'terraza' ? 'Terraza' : 'Comedor Interior' }}</p>
+                        <p><strong>Nombre:</strong> {{ name }}</p>
+                    </div>
+                    <button @click="closeModal" 
+                            class="w-full bg-black text-white py-3 rounded-lg hover:bg-gray-800 transition font-semibold">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Modal -->
+        <div v-if="showErrorModal" class="modal-overlay" @click.self="showErrorModal = false">
+            <div class="modal-content">
+                <div class="text-center">
+                    <div class="text-5xl md:text-6xl mb-4">⚠️</div>
+                    <h3 class="text-2xl md:text-3xl font-bold mb-4">Error al Procesar</h3>
+                    <p class="text-gray-600 mb-6 text-sm md:text-base">
+                        {{ errorMessage }}
+                    </p>
+                    <button @click="showErrorModal = false" 
+                            class="w-full bg-black text-white py-3 rounded-lg hover:bg-gray-800 transition font-semibold">
+                        Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="bg-black text-white py-8 md:py-12 px-6 md:px-12 mt-16 md:mt-24">
+            <div class="max-w-7xl mx-auto text-center">
+                <p class="text-sm md:text-base">&copy; 2026 Restaurante. Todos los derechos reservados.</p>
+            </div>
+        </footer>
+    </div>
+
+
+<script src="main.js"></script>
+</body>
+</html>
